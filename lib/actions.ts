@@ -1,0 +1,220 @@
+"use server";
+
+import { auth } from "@clerk/nextjs/server";
+import { db } from "@/lib/drizzle";
+import { users, brandKits, profiles } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+
+export async function updateProfileName(formData: FormData) {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+
+  const firstName = formData.get("firstName") as string;
+  const lastName = formData.get("lastName") as string;
+
+  await db
+    .update(users)
+    .set({ name: [firstName, lastName].filter(Boolean).join(" "), updatedAt: new Date() })
+    .where(eq(users.clerkId, userId));
+
+  revalidatePath("/dashboard/settings");
+}
+
+export async function saveBrandKit(formData: FormData) {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+
+  const user = await db.select().from(users).where(eq(users.clerkId, userId)).then((r) => r[0]);
+  if (!user) throw new Error("User not found");
+
+  const niche = formData.get("niche") as string;
+  const tone = formData.get("tone") as string;
+  const colors = JSON.parse(formData.get("colors") as string) as string[];
+  const platforms = JSON.parse(formData.get("platforms") as string) as string[];
+
+  const existing = await db.select().from(brandKits).where(eq(brandKits.userId, user.id)).then((r) => r[0]);
+
+  if (existing) {
+    await db
+      .update(brandKits)
+      .set({ niche, tone, colors, platforms, updatedAt: new Date() })
+      .where(eq(brandKits.id, existing.id));
+  } else {
+    await db.insert(brandKits).values({ userId: user.id, niche, tone, colors, platforms });
+  }
+
+  revalidatePath("/dashboard/brand-kit");
+}
+
+export async function deleteBrandKit() {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+
+  const user = await db.select().from(users).where(eq(users.clerkId, userId)).then((r) => r[0]);
+  if (!user) throw new Error("User not found");
+
+  await db.delete(brandKits).where(eq(brandKits.userId, user.id));
+
+  revalidatePath("/dashboard/brand-kit");
+}
+
+export async function getBrandKit() {
+  const { userId } = await auth();
+  if (!userId) return null;
+
+  const user = await db.select().from(users).where(eq(users.clerkId, userId)).then((r) => r[0]);
+  if (!user) return null;
+
+  const kit = await db.select().from(brandKits).where(eq(brandKits.userId, user.id)).then((r) => r[0]);
+  return kit || null;
+}
+
+export async function completeOnboardingStep(step: number) {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+
+  await db
+    .update(users)
+    .set({ onboardingStep: step, updatedAt: new Date() })
+    .where(eq(users.clerkId, userId));
+
+  revalidatePath("/onboarding");
+}
+
+export async function finishOnboarding() {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+
+  await db
+    .update(users)
+    .set({ onboardingComplete: true, onboardingStep: null, updatedAt: new Date() })
+    .where(eq(users.clerkId, userId));
+
+  revalidatePath("/dashboard");
+}
+
+export async function getOnboardingStatus() {
+  const { userId } = await auth();
+  if (!userId) return null;
+
+  const user = await db.select().from(users).where(eq(users.clerkId, userId)).then((r) => r[0]);
+  if (!user) return null;
+
+  return {
+    onboardingComplete: user.onboardingComplete,
+    onboardingStep: user.onboardingStep,
+  };
+}
+
+export async function getProfile() {
+  const { userId } = await auth();
+  if (!userId) return null;
+
+  const user = await db.select().from(users).where(eq(users.clerkId, userId)).then((r) => r[0]);
+  if (!user) return null;
+
+  const profile = await db.select().from(profiles).where(eq(profiles.userId, user.id)).then((r) => r[0]);
+
+  if (!profile) {
+    const [created] = await db.insert(profiles).values({
+      userId: user.id,
+      username: user.name || "",
+      bio: "",
+      experienceLevel: "intermediate",
+      postingSchedule: "3x_week",
+      socialLinks: {},
+      contentDefaults: { defaultPlatform: "", defaultTone: "", defaultFormat: "" },
+    }).returning();
+    return { profile: created };
+  }
+
+  return { profile };
+}
+
+export async function updateProfile(formData: FormData) {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+
+  const user = await db.select().from(users).where(eq(users.clerkId, userId)).then((r) => r[0]);
+  if (!user) throw new Error("User not found");
+
+  const username = formData.get("username") as string;
+  const bio = formData.get("bio") as string;
+  const experienceLevel = formData.get("experienceLevel") as string;
+  const postingSchedule = formData.get("postingSchedule") as string;
+
+  const socialLinks: Record<string, string> = {};
+  for (const key of ["youtube", "instagram", "twitter", "tiktok", "linkedin", "website"]) {
+    socialLinks[key] = (formData.get(`social_${key}`) as string) ?? "";
+  }
+
+  const defaultPlatform = formData.get("defaultPlatform") as string;
+  const defaultTone = formData.get("defaultTone") as string;
+  const defaultFormat = formData.get("defaultFormat") as string;
+
+  const existing = await db.select().from(profiles).where(eq(profiles.userId, user.id)).then((r) => r[0]);
+
+  if (existing) {
+    await db
+      .update(profiles)
+      .set({
+        username: username ?? null,
+        bio: bio ?? null,
+        experienceLevel: experienceLevel ?? "intermediate",
+        postingSchedule: postingSchedule ?? "3x_week",
+        socialLinks,
+        contentDefaults: { defaultPlatform, defaultTone, defaultFormat },
+        updatedAt: new Date(),
+      })
+      .where(eq(profiles.id, existing.id));
+  } else {
+    await db.insert(profiles).values({
+      userId: user.id,
+      username: username ?? null,
+      bio: bio ?? null,
+      experienceLevel: experienceLevel ?? "intermediate",
+      postingSchedule: postingSchedule ?? "3x_week",
+      socialLinks,
+      contentDefaults: { defaultPlatform, defaultTone, defaultFormat },
+    });
+  }
+
+  revalidatePath("/dashboard/settings");
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/script-writer");
+  revalidatePath("/dashboard/content-ideas");
+  revalidatePath("/dashboard/carousel-maker");
+  revalidatePath("/dashboard/competitor-intel");
+  revalidatePath("/dashboard/video-brief");
+  revalidatePath("/dashboard/thumbnail-maker");
+  revalidatePath("/dashboard/page-setup");
+  revalidatePath("/dashboard/growth-strategy");
+}
+
+export async function getContentDefaults() {
+  const { userId } = await auth();
+  if (!userId) return null;
+
+  const user = await db.select().from(users).where(eq(users.clerkId, userId)).then((r) => r[0]);
+  if (!user) return null;
+
+  const [profile, kit] = await Promise.all([
+    db.select().from(profiles).where(eq(profiles.userId, user.id)).then((r) => r[0]),
+    db.select().from(brandKits).where(eq(brandKits.userId, user.id)).then((r) => r[0]),
+  ]);
+
+  const defaults = profile?.contentDefaults as { defaultPlatform: string; defaultTone: string; defaultFormat: string } | null ?? null;
+
+  return {
+    defaultPlatform: defaults?.defaultPlatform ?? "",
+    defaultTone: defaults?.defaultTone ?? "",
+    defaultFormat: defaults?.defaultFormat ?? "",
+    brandKit: kit ? {
+      niche: kit.niche ?? "",
+      tone: kit.tone ?? "",
+      colors: kit.colors ?? [],
+      platforms: kit.platforms ?? [],
+    } : null,
+  };
+}

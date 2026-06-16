@@ -1,0 +1,39 @@
+{
+  "projectId": "12518651703739402355",
+  "designSystemAssetId": "assets/2503410371505204224",
+  "framework": "nextjs",
+  "styling": "tailwind-css",
+  "designSystemDir": "awesome-design-md",
+  "screens": {
+    "landing-page": {
+      "title": "Landing Page",
+      "route": "/",
+      "description": "Linear-inspired landing page with negative-tracked hero, module showcase cards with surface-1 styling"
+    },
+    "onboarding": {
+      "title": "Onboarding Flow",
+      "route": "/onboarding",
+      "description": "Multi-step onboarding with role selection, content types, platform connections"
+    },
+    "dashboard": {
+      "title": "Dashboard",
+      "route": "/dashboard",
+      "description": "Dashboard with welcome card, content pipeline, module grid using surface-1 cards"
+    },
+    "brand-kit": {
+      "title": "Brand Kit",
+      "route": "/dashboard/brand-kit",
+      "description": "Brand identity management with CRUD operations"
+    },
+    "sign-in": {
+      "title": "Sign In",
+      "route": "/sign-in",
+      "description": "Clerk sign-in with card container and lavender-blue accent"
+    },
+    "sign-up": {
+      "title": "Sign Up",
+      "route": "/sign-up",
+      "description": "Clerk sign-up with card container and lavender-blue accent"
+    }
+  }
+}

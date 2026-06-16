@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
+  <rect width="180" height="180" rx="24" fill="#050505"/>
+  <rect x="8" y="8" width="164" height="164" rx="18" fill="none" stroke="#8B5CF6" stroke-width="1.5" opacity="0.2"/>
+  <text x="80" y="132" font-family="system-ui, monospace" font-size="150" font-weight="700" text-anchor="middle" fill="#8B5CF6">C</text>
+  <text x="150" y="102" font-family="monospace" font-size="66" font-weight="400" text-anchor="middle" fill="#22D3EE" opacity="0.9">//</text>
+</svg>
